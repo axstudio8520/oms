@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EJISH | PackingList</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root{--bg:#f1f3f8;--card:#fff;--tx:#111827;--mut:#6b7280;--bd:#e5e7eb;--pri:#1d4ed8;--drop:#eff6ff;--row:#f9fafb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f172a;--card:#1e293b;--tx:#f1f5f9;--mut:#94a3b8;--bd:#334155;--pri:#60a5fa;--drop:#172554;--row:#243247}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px}
+.card{background:var(--card);border-radius:14px;padding:18px;max-width:1200px;margin:0 auto 18px;box-shadow:0 2px 10px #0001}
+.head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:2px solid var(--pri);padding-bottom:12px}
+.head h1{margin:0 0 0 auto;font-size:22px}
+.badge,.btn{border:0;border-radius:6px;color:#fff;font-weight:700;padding:7px 12px;font-size:13px}
+.btn{cursor:pointer}.green{background:#28a745}.blue{background:#007bff}.red{background:#dc3545}.grey{background:#6c757d}
+.drop{margin:16px 0;border:2px dashed var(--pri);background:var(--drop);border-radius:8px;padding:30px 10px;text-align:center;font-weight:700;cursor:pointer}
+.drop.over{background:#bfdbfe;color:#000}
+.drop small{display:block;font-weight:400;color:var(--mut);margin-top:6px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:6px 0}
+input[type=search],select{padding:6px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--tx)}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin-top:6px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+th{cursor:pointer;user-select:none}th.ns{cursor:default}
+tbody tr:nth-child(even){background:var(--row)}
+td.pn{white-space:normal;min-width:180px}
+.q{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.q button{width:26px;height:26px;border-radius:50%;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:16px;line-height:1;cursor:pointer}
+.q button:hover{background:var(--pri);color:#fff}
+.q span{min-width:28px;text-align:center}
+.chg{font-size:11px;color:var(--mut);margin-left:4px}
+.empty{text-align:center;color:var(--mut);padding:18px}
+.sku{cursor:pointer;color:var(--pri);font-weight:600}
+.chip{background:var(--pri);color:#fff;border-radius:99px;padding:3px 10px;font-size:12px;cursor:pointer}
+h2{margin:0;font-size:18px}
+.note{color:var(--mut);font-size:12px}
+</style></head><body>
+
+<div class="card" id="pickCard">
+ <div class="head">
+  <span class="badge green" id="bQty">Total QTY: 0</span>
+  <span class="badge blue" id="bItems">Items: 0</span>
+  <button class="btn red" id="exp">📷 Export PNG</button>
+  <button class="btn grey" id="cpy">📋 Copy Image</button>
+  <button class="btn grey" id="rst">↺ Reset qty</button>
+  <h1>EJISH | PackingList</h1>
+ </div>
+ <div class="drop" id="pdfDrop">Drag &amp; Drop packinglist.pdf<small>or click to browse · (also accepts .csv / .xlsx with columns Qty, SKU, Product)</small></div>
+ <input type="file" id="pdfIn" accept=".pdf,.csv,.xlsx,.xls" hidden>
+ <div class="bar">
+  <label>Show <select id="len"><option value="0">All</option><option>10</option><option>25</option><option>50</option></select> entries</label>
+  <span class="note" id="status"></span>
+  <label>Search: <input type="search" id="q1"></label>
+ </div>
+ <div class="wrap"><table id="pt"><thead><tr>
+  <th data-k="qty" id="hq">QTY ⇅</th><th data-k="sku">SKU Code ⇅</th><th data-k="name">Product Name ⇅</th><th class="ns"></th>
+ </tr></thead><tbody></tbody></table></div>
+ <div class="note" id="pinfo" style="margin-top:8px"></div>
+</div>
+
+<div class="card">
+ <div class="head"><h2>Orders</h2><span class="badge blue" id="oCount">0 orders</span><span class="chip" id="chip" hidden></span></div>
+ <div class="drop" id="ordDrop" style="padding:18px">Drop orders file (.csv / .xlsx) here<small>Columns: Shipment Id, Tracking Id, Order Date, Channel Name, Quantity, Order Status, Dispatch By Date, Payment Mode, Master Skus</small></div>
+ <input type="file" id="ordIn" accept=".csv,.xlsx,.xls" hidden>
+ <div class="bar"><span class="note">Click a SKU in the list above to filter orders.</span><label>Search: <input type="search" id="q2"></label></div>
+ <div class="wrap"><table id="ot"><thead><tr id="oh"></tr></thead><tbody></tbody></table></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const OC=['Shipment Id','Tracking Id','Order Date','Channel Name','Quantity','Order Status','Dispatch By Date','Payment Mode','Master Skus'];
+let rows=[],orders=[],sort={k:'qty',d:1},osort={k:null,d:1},skuF='';
+try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}catch(e){}
+
+/* ---------- drop zones ---------- */
+function zone(z,inp,fn){
+ z.onclick=()=>inp.click();
+ inp.onchange=()=>{if(inp.files[0])fn(inp.files[0]);inp.value=''};
+ ['dragenter','dragover'].forEach(e=>z.addEventListener(e,ev=>{ev.preventDefault();z.classList.add('over')}));
+ ['dragleave','drop'].forEach(e=>z.addEventListener(e,ev=>{ev.preventDefault();z.classList.remove('over')}));
+ z.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)fn(f)});
+}
+zone($('#pdfDrop'),$('#pdfIn'),loadPick);
+zone($('#ordDrop'),$('#ordIn'),loadOrders);
+
+/* ---------- pick list ---------- */
+async function loadPick(f){
+ $('#status').textContent='Reading '+f.name+'…';
+ try{
+  let list;
+  if(/\.pdf$/i.test(f.name)) list=await parsePdf(f);
+  else{const j=await sheetRows(f);list=j.map(r=>{const g=n=>{const k=Object.keys(r).find(x=>x.toLowerCase().replace(/[^a-z]/g,'').includes(n));return k?r[k]:''};
+    return{qty:parseInt(g('qty')||g('quantity'))||0,sku:String(g('sku')).trim(),name:String(g('product')||g('name')).trim()}}).filter(r=>r.sku&&r.qty)}
+  const m=new Map();
+  list.forEach(r=>{const key=r.sku+'|'+r.name;if(m.has(key))m.get(key).qty+=r.qty;else m.set(key,{...r})});
+  rows=[...m.values()].map((r,i)=>({id:i,...r,orig:r.qty}));
+  $('#status').textContent=rows.length?'Loaded '+f.name:'No rows detected in '+f.name+' — check the file format';
+  renderPick();
+ }catch(e){console.error(e);$('#status').textContent='Could not read file: '+e.message}
+}
+async function parsePdf(f){
+ const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+ const out=[];
+ for(let p=1;p<=pdf.numPages;p++){
+  const tc=await (await pdf.getPage(p)).getTextContent();
+  const lines=new Map();
+  tc.items.forEach(it=>{if(!it.str.trim())return;const y=Math.round(it.transform[5]/3);
+   (lines.get(y)||lines.set(y,[]).get(y)).push({x:it.transform[4],w:it.width,s:it.str.trim()})});
+  [...lines.entries()].sort((a,b)=>b[0]-a[0]).forEach(([,its])=>{
+   its.sort((a,b)=>a.x-b.x);
+   const cells=[];let end=-1e9;
+   its.forEach(i=>{if(cells.length&&i.x-end<8)cells[cells.length-1]+=' '+i.s;else cells.push(i.s);end=i.x+i.w});
+   if(cells.length<2||/^(qty|sku|s\.?no|#)/i.test(cells[0])||/sku/i.test(cells.join(' '))&&/qty|quantity/i.test(cells.join(' ')))return;
+   const qi=cells.findIndex(c=>/^\d{1,5}$/.test(c));
+   if(qi<0)return;
+   const rest=cells.filter((_,i)=>i!==qi);
+   /* if first cell is a serial no. and a 2nd integer exists later, prefer the later one as qty */
+   let q=qi,r=rest;
+   if(qi===0){const q2=cells.findIndex((c,i)=>i>1&&/^\d{1,5}$/.test(c));if(q2>0){q=q2;r=cells.filter((_,i)=>i!==q&&i!==0)}}
+   const sku=r[0];if(!sku)return;
+   out.push({qty:parseInt(cells[q]),sku,name:r.slice(1).join(' ')});
+  });
+ }
+ return out;
+}
+function renderPick(){
+ const s=$('#q1').value.toLowerCase();
+ let v=rows.filter(r=>!s||(r.sku+' '+r.name).toLowerCase().includes(s));
+ v.sort((a,b)=>{const x=a[sort.k],y=b[sort.k];return (typeof x==='number'?x-y:String(x).localeCompare(y,undefined,{numeric:true}))*sort.d});
+ const n=+$('#len').value;const shown=n?v.slice(0,n):v;
+ $('#pt tbody').innerHTML=shown.length?shown.map(r=>`<tr><td><span class="q"><button data-id="${r.id}" data-d="-1">−</button><span>${r.qty}</span><button data-id="${r.id}" data-d="1">+</button>${r.qty!==r.orig?`<span class="chg">(was ${r.orig})</span>`:''}</span></td><td><span class="sku" data-sku="${esc(r.sku)}">${esc(r.sku)}</span></td><td class="pn">${esc(r.name)}</td><td></td></tr>`).join(''):'<tr><td colspan="4" class="empty">No data available in table</td></tr>';
+ $('#bQty').textContent='Total QTY: '+rows.reduce((a,r)=>a+r.qty,0);
+ $('#bItems').textContent='Items: '+rows.length;
+ $('#pinfo').textContent=`Showing ${shown.length?1:0} to ${shown.length} of ${v.length} entries`;
+ ['qty','sku','name'].forEach(k=>{const t=document.querySelector(`th[data-k=${k}]`);const lbl={qty:'QTY',sku:'SKU Code',name:'Product Name'}[k];t.textContent=lbl+(sort.k===k?(sort.d>0?' ▲':' ▼'):' ⇅')});
+}
+$('#pt tbody').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-id]');
+ if(b){const r=rows.find(x=>x.id==b.dataset.id);r.qty=Math.max(0,r.qty+ +b.dataset.d);renderPick();return}
+ const s=e.target.closest('.sku');if(s){skuF=s.dataset.sku;renderOrders();$('#ot').scrollIntoView({behavior:'smooth'})}
+});
+document.querySelectorAll('#pt th[data-k]').forEach(t=>t.onclick=()=>{const k=t.dataset.k;sort=sort.k===k?{k,d:-sort.d}:{k,d:k==='qty'?-1:1};renderPick()});
+$('#q1').oninput=renderPick;$('#len').onchange=renderPick;
+$('#rst').onclick=()=>{rows.forEach(r=>r.qty=r.orig);renderPick()};
+
+/* ---------- export image ---------- */
+async function shot(){
+ const el=$('#pickCard');const hide=[...el.querySelectorAll('.drop,.btn,.q button')];
+ hide.forEach(h=>h.style.visibility='hidden');
+ try{return await html2canvas(el,{backgroundColor:getComputedStyle(el).backgroundColor,scale:2})}finally{hide.forEach(h=>h.style.visibility='')}
+}
+$('#exp').onclick=async()=>{const c=await shot();const a=document.createElement('a');a.download='packinglist.png';a.href=c.toDataURL();a.click()};
+$('#cpy').onclick=async()=>{
+ try{const c=await shot();c.toBlob(async b=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);$('#status').textContent='Image copied'}catch(e){$('#status').textContent='Copy blocked by browser — use Export PNG'}})}
+ catch(e){$('#status').textContent='Copy failed — use Export PNG'}
+};
+
+/* ---------- orders ---------- */
+async function sheetRows(f){
+ const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:false});
+ return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:false});
+}
+const nk=s=>String(s).toLowerCase().replace(/[^a-z]/g,'');
+async function loadOrders(f){
+ try{
+  const j=await sheetRows(f);
+  orders=j.map(r=>{const m={};Object.keys(r).forEach(k=>m[nk(k)]=r[k]);const o={};OC.forEach(c=>o[c]=m[nk(c)]??'');return o});
+  renderOrders();
+ }catch(e){alert('Could not read orders file: '+e.message)}
+}
+function renderOrders(){
+ const s=$('#q2').value.toLowerCase();
+ let v=orders.filter(o=>(!skuF||String(o['Master Skus']).toLowerCase().split(/[,;|]/).some(x=>x.trim()===skuF.toLowerCase()||x.includes(skuF.toLowerCase())))&&(!s||Object.values(o).join(' ').toLowerCase().includes(s)));
+ if(osort.k)v.sort((a,b)=>String(a[osort.k]).localeCompare(String(b[osort.k]),undefined,{numeric:true})*osort.d);
+ $('#oh').innerHTML=OC.map(c=>`<th data-c="${c}">${c}${osort.k===c?(osort.d>0?' ▲':' ▼'):''}</th>`).join('');
+ $('#ot tbody').innerHTML=v.length?v.map(o=>'<tr>'+OC.map(c=>`<td>${esc(o[c])}</td>`).join('')+'</tr>').join(''):`<tr><td colspan="9" class="empty">${orders.length?'No matching orders':'No orders loaded'}</td></tr>`;
+ $('#oCount').textContent=v.length+' order'+(v.length===1?'':'s');
+ const ch=$('#chip');ch.hidden=!skuF;ch.textContent='SKU: '+skuF+' ✕';
+}
+$('#oh').addEventListener('click',e=>{const t=e.target.closest('th');if(!t)return;const c=t.dataset.c;osort=osort.k===c?{k:c,d:-osort.d}:{k:c,d:1};renderOrders()});
+$('#chip').onclick=()=>{skuF='';renderOrders()};
+$('#q2').oninput=renderOrders;
+renderPick();renderOrders();
+</script>
+</body></html>
