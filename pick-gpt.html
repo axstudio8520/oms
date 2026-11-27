@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#214bd2" />
+  <title>EJISH | Packing List Manager</title>
+  <style>
+    :root {
+      --blue: #214bd2;
+      --blue-dark: #12358f;
+      --blue-soft: #edf3ff;
+      --ink: #15213b;
+      --muted: #65738c;
+      --line: #d9e2f0;
+      --surface: #ffffff;
+      --page: #f3f6fb;
+      --green: #17a34a;
+      --red: #dc3545;
+      --shadow: 0 10px 30px rgba(32, 54, 94, .08);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: linear-gradient(180deg, #f4f7fc 0%, #eef3fa 100%); color: var(--ink); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .app { width: min(1440px, calc(100% - 34px)); margin: 22px auto 40px; }
+    .shell { background: var(--surface); border: 1px solid #e7edf6; border-radius: 18px; box-shadow: var(--shadow); padding: 22px; }
+    .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; padding-bottom: 16px; border-bottom: 2px solid var(--blue); }
+    .brand h1 { margin: 0; font-size: clamp(21px, 3vw, 29px); letter-spacing: -.7px; color: #101d3b; }
+    .brand p { margin: 5px 0 0; color: var(--muted); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; }
+    .top-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+    .btn { border: 0; padding: 10px 13px; border-radius: 8px; color: #fff; background: var(--blue); font-weight: 700; font-size: 12px; box-shadow: 0 3px 8px rgba(33,75,210,.12); transition: transform .15s, filter .15s; }
+    .btn:hover { filter: brightness(.96); transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn.green { background: var(--green); }
+    .btn.red { background: var(--red); }
+    .btn.gray { background: #667487; }
+    .btn.light { background: #eef3ff; color: var(--blue); border: 1px solid #cbd8ff; box-shadow: none; }
+    .btn.outline { background: #fff; color: var(--blue); border: 1px solid #b8caff; box-shadow: none; }
+    .summary { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; margin: 18px 0 20px; }
+    .stat { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 13px 15px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+    .stat-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #eaf0ff; color: var(--blue); font-size: 18px; flex: 0 0 auto; }
+    .stat:nth-child(2) .stat-icon { background: #e5f8ed; color: #0b9e56; }
+    .stat:nth-child(3) .stat-icon { background: #f0eaff; color: #7849e8; }
+    .stat:nth-child(4) .stat-icon { background: #fff3df; color: #c17a09; }
+    .stat-label { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .stat-value { font-size: 21px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .section { margin-top: 22px; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; border-bottom: 2px solid var(--blue); padding: 0 0 11px; margin-bottom: 13px; }
+    .section-title { margin: 0; font-size: 16px; font-weight: 800; color: #15264c; }
+    .section-subtitle { color: var(--muted); margin: 4px 0 0; font-size: 12px; }
+    .upload-zone { border: 1.5px dashed #4380ff; background: #f2f7ff; border-radius: 12px; min-height: 100px; padding: 18px; display: flex; align-items: center; justify-content: center; text-align: center; transition: .18s ease; cursor: pointer; }
+    .upload-zone.dragover { background: #e5efff; border-color: #1745d1; box-shadow: inset 0 0 0 2px rgba(33,75,210,.08); }
+    .upload-zone strong { display: block; font-size: 14px; color: #15264c; }
+    .upload-zone span { display: block; color: var(--muted); font-size: 12px; margin-top: 5px; }
+    #fileInput { display: none; }
+    .upload-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 9px; min-height: 22px; color: var(--muted); font-size: 12px; }
+    .status { font-size: 12px; color: var(--muted); }
+    .status.success { color: #138446; }
+    .status.error { color: #c33143; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+    .toolbar-left, .toolbar-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .control { height: 36px; border: 1px solid #cfd9e8; border-radius: 8px; padding: 0 10px; background: #fff; color: #273858; outline: none; font-size: 12px; }
+    .control:focus, .cell-input:focus { border-color: #7ea0ff; box-shadow: 0 0 0 3px rgba(33,75,210,.09); }
+    .search { min-width: 205px; }
+    .toggle-label { color: #52617a; display: flex; gap: 7px; align-items: center; font-size: 12px; }
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+    table { border-collapse: collapse; width: 100%; }
+    thead th { background: #f7f9fc; color: #334461; text-align: left; text-transform: uppercase; letter-spacing: .055em; font-size: 10px; font-weight: 800; padding: 13px 12px; white-space: nowrap; border-bottom: 1px solid var(--line); }
+    tbody td { padding: 11px 12px; font-size: 12px; border-bottom: 1px solid #e9eef6; vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #f9fbff; }
+    .number { font-variant-numeric: tabular-nums; }
+    .sku-pill { display: inline-block; background: #f0f4fb; color: #24416e; border: 1px solid #dfe7f3; padding: 4px 8px; border-radius: 6px; font-weight: 700; white-space: nowrap; }
+    .qty-stepper { display: inline-flex; align-items: center; gap: 9px; border: 1px solid #dbe4f2; border-radius: 8px; padding: 3px 5px; background: #fff; }
+    .step-btn { width: 26px; height: 26px; border: 0; border-radius: 6px; background: #edf3ff; color: var(--blue); font-size: 17px; line-height: 1; font-weight: 800; }
+    .step-btn:hover { background: #dce7ff; }
+    .step-btn:disabled { opacity: .35; cursor: not-allowed; }
+    .picked-number { min-width: 20px; text-align: center; font-weight: 800; font-size: 13px; }
+    .pending { display: inline-block; min-width: 34px; text-align: center; padding: 5px 8px; border-radius: 7px; color: #ae5512; background: #fff3e5; font-weight: 800; }
+    .pending.done { color: #148448; background: #e6f8ed; }
+    .small-icon-btn { border: 1px solid #e0e7f1; color: #6b7890; background: #fff; border-radius: 6px; padding: 5px 7px; }
+    .small-icon-btn:hover { color: #c52c40; border-color: #f0bdc4; background: #fff7f8; }
+    .empty { padding: 30px 15px; text-align: center; color: #7a879b; font-size: 13px; }
+    .table-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; background: #fafbfd; border-top: 1px solid var(--line); color: #61708a; font-size: 11px; }
+    .orders-table { min-width: 1120px; }
+    .orders-table td { padding: 7px; }
+    .cell-input { width: 100%; min-width: 85px; border: 1px solid transparent; border-radius: 6px; padding: 8px 7px; color: #243654; background: transparent; outline: none; font-size: 11px; }
+    .cell-input:hover { border-color: #e1e8f2; background: #fff; }
+    .cell-input.qty-cell { min-width: 62px; width: 70px; }
+    .orders-table thead th { position: sticky; top: 0; z-index: 1; }
+    .order-delete { border: 0; background: transparent; color: #a2adbd; font-size: 17px; padding: 4px 7px; }
+    .order-delete:hover { color: #c52c40; }
+    .footer-note { color: #7b8798; text-align: center; font-size: 11px; margin-top: 18px; }
+    .toast { position: fixed; right: 22px; bottom: 22px; background: #172747; color: white; padding: 12px 16px; border-radius: 9px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.18); opacity: 0; transform: translateY(8px); pointer-events: none; transition: .2s; z-index: 50; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(12,24,48,.42); display: none; place-items: center; padding: 18px; z-index: 40; }
+    .modal-backdrop.open { display: grid; }
+    .modal { width: min(440px, 100%); background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+    .modal h3 { margin: 0 0 14px; }
+    .form-grid { display: grid; gap: 10px; }
+    .form-grid label { color: #52617a; font-size: 11px; font-weight: 700; }
+    .form-grid input { width: 100%; margin-top: 5px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .helper { margin: 8px 0 0; color: #718099; font-size: 11px; line-height: 1.5; }
+    @media (max-width: 760px) {
+      .app { width: calc(100% - 18px); margin: 9px auto 22px; }
+      .shell { padding: 14px; border-radius: 13px; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .top-actions { justify-content: flex-start; }
+      .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .stat { padding: 10px; min-height: 64px; gap: 8px; }
+      .stat-value { font-size: 18px; }
+      .search { min-width: 150px; flex: 1; }
+      .toolbar { align-items: stretch; }
+      .toolbar-left, .toolbar-right { width: 100%; }
+      .toolbar-right .control { flex: 1; }
+    }
+    @media print {
+      body { background: #fff; }
+      .app { width: 100%; margin: 0; }
+      .shell { box-shadow: none; border: 0; padding: 0; }
+      .no-print, .upload-zone, .upload-meta, .toolbar, .footer-note { display: none !important; }
+      .section { break-inside: avoid; }
+      .table-wrap { overflow: visible; }
+      .orders-table { min-width: 0; }
+      .cell-input { border: 0; padding: 2px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="shell" id="captureArea">
+      <header class="topbar">
+        <div class="brand">
+          <h1>EJISH <span style="color:#9aa8bd">|</span> PackingList</h1>
+          <p>SKU Picking &amp; Shipment Management</p>
+        </div>
+        <div class="top-actions no-print">
+          <button class="btn green" id="saveBtn" title="Save this packing list in this browser">✓ Save</button>
+          <button class="btn light" id="reloadBtn" title="Reload the last saved packing list">↻ Reload</button>
+          <button class="btn outline" id="demoBtn" title="Load example products and shipment rows">Try Demo</button>
+          <button class="btn red" id="exportPngBtn">▣ Export PNG</button>
+          <button class="btn gray" id="copyImageBtn">▤ Copy Image</button>
+        </div>
+      </header>
+
+      <section class="summary" aria-label="Packing summary">
+        <div class="stat"><div class="stat-icon">▦</div><div><div class="stat-label">Total Quantity</div><div class="stat-value" id="totalQty">0</div></div></div>
+        <div class="stat"><div class="stat-icon">◇</div><div><div class="stat-label">Unique SKUs</div><div class="stat-value" id="totalSkus">0</div></div></div>
+        <div class="stat"><div class="stat-icon">✓</div><div><div class="stat-label">Picked</div><div class="stat-value" id="pickedQty">0</div></div></div>
+        <div class="stat"><div class="stat-icon">◷</div><div><div class="stat-label">Pending</div><div class="stat-value" id="pendingQty">0</div></div></div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <div><h2 class="section-title">1. Upload Packing List</h2><p class="section-subtitle">Drop your packinglist PDF here to extract SKU, product name and quantity.</p></div>
+        </div>
+        <label class="upload-zone" id="dropZone" for="fileInput">
+          <div>
+            <strong>Drag &amp; drop packinglist.pdf</strong>
+            <span>or click to browse · PDF and CSV files supported</span>
+          </div>
+        </label>
+        <input type="file" id="fileInput" accept=".pdf,.csv,application/pdf,text/csv" />
+        <div class="upload-meta">
+          <span id="fileName">No file selected</span>
+          <span id="parseStatus" class="status">PDF text extraction runs in your browser.</span>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <div><h2 class="section-title">2. SKU Picking List</h2><p class="section-subtitle">Repeated SKUs are grouped together. Use − / + to update picked units and track what is still pending.</p></div>
+          <div class="top-actions no-print">
+            <button class="btn outline" id="addProductBtn">＋ Add Product</button>
+            <button class="btn light" id="markAllBtn">Mark All Picked</button>
+            <button class="btn light" id="resetPickedBtn">Reset Picked</button>
+          </div>
+        </div>
+        <div class="toolbar no-print">
+          <div class="toolbar-left">
+            <input class="control search" id="productSearch" type="search" placeholder="Search SKU or product name..." />
+            <label class="toggle-label"><input type="checkbox" id="pendingOnly" /> Pending only</label>
+          </div>
+          <div class="toolbar-right">
+            <label class="toggle-label" for="productSort">Sort by</label>
+            <select class="control" id="productSort">
+              <option value="sku-asc">SKU (A–Z)</option>
+              <option value="sku-desc">SKU (Z–A)</option>
+              <option value="pending-desc">Pending quantity ↓</option>
+              <option value="pending-asc">Pending quantity ↑</option>
+              <option value="qty-desc">Ordered quantity ↓</option>
+              <option value="qty-asc">Ordered quantity ↑</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="productTable">
+            <thead><tr><th style="width:18%">SKU Code</th><th>Product Name</th><th style="width:12%">Ordered</th><th style="width:18%">Picked (− / +)</th><th style="width:12%">Pending</th><th class="no-print" style="width:54px">Action</th></tr></thead>
+            <tbody id="productBody"><tr><td colspan="6" class="empty">No products loaded. Upload a packing-list PDF or add products manually.</td></tr></tbody>
+          </table>
+          <div class="table-foot"><span id="productCount">0 SKUs</span><span>Pending = Ordered − Picked</span></div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <div><h2 class="section-title">3. Shipment / Order Pick List</h2><p class="section-subtitle">Edit order details directly in the cells. Add one row for each shipment or order.</p></div>
+          <div class="top-actions no-print">
+            <button class="btn outline" id="addOrderBtn">＋ Add Order</button>
+            <button class="btn light" id="exportCsvBtn">⇩ Export CSV</button>
+          </div>
+        </div>
+        <div class="toolbar no-print">
+          <div class="toolbar-left"><input class="control search" id="orderSearch" type="search" placeholder="Search shipment, tracking, channel, SKU..." /></div>
+          <div class="toolbar-right"><span class="status" id="orderCount">0 orders</span></div>
+        </div>
+        <div class="table-wrap">
+          <table class="orders-table" id="orderTable">
+            <thead><tr>
+              <th>Shipment Id</th><th>Tracking Id</th><th>Order Date</th><th>Channel Name</th><th>Quantity</th><th>Order Status</th><th>Dispatch By Date</th><th>Payment Mode</th><th>Master Skus</th><th class="no-print"> </th>
+            </tr></thead>
+            <tbody id="orderBody"><tr><td colspan="10" class="empty">No shipment records yet. Click “Add Order” or import a CSV with the order columns.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+      <p class="footer-note">EJISH PackingList · Data is stored locally in this browser when you press Save.</p>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="productModal" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
+    <form class="modal" id="productForm">
+      <h3 id="productModalTitle">Add Product</h3>
+      <div class="form-grid">
+        <label>SKU Code<input class="control" name="sku" required placeholder="e.g. SKU-001" /></label>
+        <label>Product Name<input class="control" name="name" required placeholder="Product name" /></label>
+        <label>Ordered Quantity<input class="control" name="qty" type="number" min="1" step="1" value="1" required /></label>
+      </div>
+      <p class="helper">If this SKU already exists, its ordered quantity will be added to the existing SKU total.</p>
+      <div class="modal-actions"><button type="button" class="btn light" data-close="productModal">Cancel</button><button type="submit" class="btn">Add Product</button></div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script>
+    (() => {
+      'use strict';
+      const STORAGE_KEY = 'ejish-packing-list-v1';
+      const ORDER_FIELDS = [
+        ['shipmentId', 'Shipment Id'], ['trackingId', 'Tracking Id'], ['orderDate', 'Order Date'],
+        ['channelName', 'Channel Name'], ['quantity', 'Quantity'], ['orderStatus', 'Order Status'],
+        ['dispatchByDate', 'Dispatch By Date'], ['paymentMode', 'Payment Mode'], ['masterSkus', 'Master Skus']
+      ];
+      let products = [];
+      let orders = [];
+      let nextProductId = 1;
+      let nextOrderId = 1;
+      let toastTimer;
+
+      const $ = (id) => document.getElementById(id);
+      const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      const toInt = (value, fallback = 0) => {
+        const n = Number.parseInt(String(value ?? '').replace(/[^\d-]/g, ''), 10);
+        return Number.isFinite(n) ? n : fallback;
+      };
+      function notify(message) {
+        const el = $('toast'); el.textContent = message; el.classList.add('show');
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+      }
+      function setStatus(message, type = '') {
+        const el = $('parseStatus'); el.textContent = message; el.className = 'status' + (type ? ' ' + type : '');
+      }
+      function normalizeSku(sku) { return String(sku || '').trim().replace(/\s+/g, ' ').toUpperCase(); }
+      function addProduct(sku, name, qty) {
+        const cleanSku = String(sku || '').trim() || 'UNKNOWN';
+        const cleanName = String(name || '').trim() || 'Unnamed product';
+        const amount = Math.max(0, toInt(qty, 0));
+        if (!amount) return;
+        const key = normalizeSku(cleanSku);
+        let existing = products.find(p => normalizeSku(p.sku) === key && key !== 'UNKNOWN');
+        if (!existing && key === 'UNKNOWN') existing = products.find(p => p.sku === cleanSku && p.name === cleanName);
+        if (existing) {
+          existing.qty += amount;
+          if ((!existing.name || existing.name === 'Unnamed product') && cleanName !== 'Unnamed product') existing.name = cleanName;
+        } else {
+          products.push({ id: nextProductId++, sku: cleanSku, name: cleanName, qty: amount, picked: 0 });
+        }
+      }
+      function addOrder(data = {}) {
+        const order = { id: nextOrderId++ };
+        ORDER_FIELDS.forEach(([key]) => order[key] = data[key] == null ? '' : String(data[key]));
+        orders.push(order);
+      }
+      function totals() {
+        return products.reduce((a, p) => {
+          a.qty += Math.max(0, p.qty); a.picked += Math.min(Math.max(0, p.picked), Math.max(0, p.qty));
+          a.pending += Math.max(0, p.qty - p.picked); return a;
+        }, { qty: 0, picked: 0, pending: 0 });
+      }
+      function renderSummary() {
+        const t = totals();
+        $('totalQty').textContent = t.qty.toLocaleString();
+        $('totalSkus').textContent = products.length.toLocaleString();
+        $('pickedQty').textContent = t.picked.toLocaleString();
+        $('pendingQty').textContent = t.pending.toLocaleString();
+      }
+      function renderProducts() {
+        const term = $('productSearch').value.trim().toLowerCase();
+        const pendingOnly = $('pendingOnly').checked;
+        let rows = products.filter(p => (!pendingOnly || p.qty - p.picked > 0) && (!term || `${p.sku} ${p.name}`.toLowerCase().includes(term)));
+        const sort = $('productSort').value;
+        rows.sort((a,b) => {
+          if (sort === 'sku-desc') return b.sku.localeCompare(a.sku, undefined, {numeric:true, sensitivity:'base'});
+          if (sort === 'pending-desc') return (b.qty-b.picked)-(a.qty-a.picked) || a.sku.localeCompare(b.sku);
+          if (sort === 'pending-asc') return (a.qty-a.picked)-(b.qty-b.picked) || a.sku.localeCompare(b.sku);
+          if (sort === 'qty-desc') return b.qty-a.qty || a.sku.localeCompare(b.sku);
+          if (sort === 'qty-asc') return a.qty-b.qty || a.sku.localeCompare(b.sku);
+          return a.sku.localeCompare(b.sku, undefined, {numeric:true, sensitivity:'base'});
+        });
+        const body = $('productBody');
+        if (!rows.length) {
+          body.innerHTML = `<tr><td colspan="6" class="empty">${products.length ? 'No products match your search or filter.' : 'No products loaded. Upload a packing-list PDF or add products manually.'}</td></tr>`;
+        } else {
+          body.innerHTML = rows.map(p => {
+            const pending = Math.max(0, p.qty - p.picked);
+            return `<tr data-product-id="${p.id}">
+              <td><span class="sku-pill">${escapeHtml(p.sku)}</span></td>
+              <td>${escapeHtml(p.name)}</td>
+              <td class="number"><strong>${p.qty}</strong></td>
+              <td><div class="qty-stepper no-print"><button class="step-btn" data-action="minus" aria-label="Decrease picked quantity" ${p.picked <= 0 ? 'disabled' : ''}>−</button><span class="picked-number number">${p.picked}</span><button class="step-btn" data-action="plus" aria-label="Increase picked quantity" ${p.picked >= p.qty ? 'disabled' : ''}>+</button></div><span class="picked-number number print-picked" style="display:none">${p.picked}</span></td>
+              <td><span class="pending ${pending === 0 ? 'done' : ''} number">${pending}</span></td>
+              <td class="no-print"><button class="small-icon-btn" data-action="delete" title="Remove SKU">✕</button></td>
+            </tr>`;
+          }).join('');
+        }
+        $('productCount').textContent = `${rows.length} of ${products.length} SKUs`;
+        renderSummary();
+      }
+      function renderOrders() {
+        const term = $('orderSearch').value.trim().toLowerCase();
+        const rows = orders.filter(o => !term || ORDER_FIELDS.map(([key]) => o[key]).join(' ').toLowerCase().includes(term));
+        const body = $('orderBody');
+        if (!rows.length) {
+          body.innerHTML = `<tr><td colspan="10" class="empty">${orders.length ? 'No orders match your search.' : 'No shipment records yet. Click “Add Order” or import a CSV with the order columns.'}</td></tr>`;
+        } else {
+          body.innerHTML = rows.map(o => `<tr data-order-id="${o.id}">${ORDER_FIELDS.map(([key,label]) => {
+            const type = key === 'quantity' ? 'number' : (key === 'orderDate' || key === 'dispatchByDate' ? 'text' : 'text');
+            const cls = key === 'quantity' ? 'cell-input qty-cell number' : 'cell-input';
+            return `<td><input class="${cls}" data-field="${key}" aria-label="${label}" type="${type}" ${key === 'quantity' ? 'min="0" step="1"' : ''} value="${escapeHtml(o[key])}" placeholder="${label}" /></td>`;
+          }).join('')}<td class="no-print"><button class="order-delete" data-action="delete-order" title="Delete order">×</button></td></tr>`).join('');
+        }
+        $('orderCount').textContent = `${rows.length} of ${orders.length} orders`;
+      }
+      function renderAll() { renderProducts(); renderOrders(); }
+
+      // PDF text extraction: uses PDF.js text positions to reconstruct table columns.
+      async function extractPdf(file) {
+        if (!window.pdfjsLib) throw new Error('PDF reader could not load. Check your internet connection and try again.');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const buffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+        const allLines = [];
+        for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+          const page = await pdf.getPage(pageNo);
+          const content = await page.getTextContent();
+          const items = content.items.filter(item => item.str && item.str.trim()).map(item => ({
+            text: item.str.trim(), x: item.transform[4], y: item.transform[5], width: item.width || 0
+          })).sort((a,b) => b.y-a.y || a.x-b.x);
+          const lines = [];
+          for (const item of items) {
+            let line = lines.find(l => Math.abs(l.y - item.y) < 3.2);
+            if (!line) { line = { y: item.y, items: [] }; lines.push(line); }
+            line.items.push(item);
+          }
+          lines.forEach(line => { line.items.sort((a,b) => a.x-b.x); line.text = line.items.map(i => i.text).join(' ').replace(/\s+/g,' ').trim(); });
+          lines.sort((a,b) => b.y-a.y);
+          allLines.push(...lines);
+        }
+        const fullText = allLines.map(l => l.text).join('\n');
+        const parsedProducts = extractProductsFromLines(allLines);
+        const parsedOrder = extractOrderMetadata(fullText);
+        return { parsedProducts, parsedOrder, pageCount: pdf.numPages, fullText };
+      }
+      function extractProductsFromLines(lines) {
+        let found = [];
+        // First attempt: locate a header and use its horizontal positions to rebuild cells.
+        for (let h = 0; h < lines.length; h++) {
+          const line = lines[h];
+          const joined = line.text.toLowerCase();
+          if (!/(sku|item\s*code|product\s*code)/.test(joined) || !/(qty|quantity)/.test(joined)) continue;
+          const headerItems = line.items;
+          const qtyHeader = headerItems.find(i => /^(qty|quantity|qnty)$/i.test(i.text)) || headerItems.find(i => /qty|quantity/i.test(i.text));
+          const skuHeader = headerItems.find(i => /sku|item\s*code|product\s*code/i.test(i.text));
+          const nameHeader = headerItems.find(i => /product|description|item\s*name/i.test(i.text) && !/code/i.test(i.text));
+          if (!qtyHeader || !skuHeader) continue;
+          const qx = qtyHeader.x, sx = skuHeader.x, nx = nameHeader ? nameHeader.x : Math.max(qx,sx)+65;
+          const headers = [{key:'qty',x:qx},{key:'sku',x:sx},{key:'name',x:nx}].sort((a,b)=>a.x-b.x);
+          const bounds = {};
+          headers.forEach((v,i) => { bounds[v.key] = { left: v.x - 8, right: i < headers.length-1 ? (v.x+headers[i+1].x)/2 : Infinity }; });
+          for (let r = h+1; r < lines.length; r++) {
+            const row = lines[r];
+            if (row.y >= line.y) continue;
+            if (/(total|subtotal|grand total|page \d+)/i.test(row.text)) continue;
+            const cells = {qty:[], sku:[], name:[]};
+            row.items.forEach(it => {
+              const key = headers.find(v => it.x >= bounds[v.key].left && it.x < bounds[v.key].right)?.key;
+              if (key) cells[key].push(it.text);
+            });
+            const qtyRaw = cells.qty.join(' ').match(/\d[\d,]*/)?.[0];
+            const sku = cells.sku.join(' ').trim();
+            const name = cells.name.join(' ').trim();
+            const qty = qtyRaw ? toInt(qtyRaw.replace(/,/g,''),0) : 0;
+            if (qty > 0 && (sku || name)) found.push({sku: sku || 'UNKNOWN', name: name || 'Unnamed product', qty});
+            // Stop if another header starts or if we've moved far enough down into another section.
+            if (found.length && /(sku|item\s*code|product\s*code)/i.test(row.text) && /(qty|quantity)/i.test(row.text)) break;
+          }
+          if (found.length) break;
+        }
+        if (found.length) return dedupeParsed(found);
+
+        // Fallback for PDFs where text columns are flattened into a single line.
+        for (const line of lines) {
+          const s = line.text.replace(/\s+/g,' ').trim();
+          if (!s || /(sku\s*code|product\s*name|grand total|subtotal|total quantity)/i.test(s)) continue;
+          let m = s.match(/^([\d,]+)\s+([A-Z0-9][A-Z0-9._\/-]{1,})\s+(.{2,})$/i);
+          if (m) { const q = toInt(m[1].replace(/,/g,''),0); if (q > 0) found.push({qty:q, sku:m[2], name:m[3]}); continue; }
+          m = s.match(/^([A-Z0-9][A-Z0-9._\/-]{1,})\s+(.+?)\s+([\d,]+)$/i);
+          if (m) { const q = toInt(m[3].replace(/,/g,''),0); if (q > 0) found.push({qty:q, sku:m[1], name:m[2]}); }
+        }
+        return dedupeParsed(found);
+      }
+      function dedupeParsed(list) {
+        const map = new Map();
+        list.forEach(p => {
+          const sku = String(p.sku || 'UNKNOWN').trim();
+          const key = normalizeSku(sku) === 'UNKNOWN' ? `${sku}|${p.name}` : normalizeSku(sku);
+          if (map.has(key)) map.get(key).qty += p.qty;
+          else map.set(key, {...p, sku});
+        });
+        return [...map.values()];
+      }
+      function extractOrderMetadata(text) {
+        const result = {};
+        const patterns = {
+          shipmentId: /shipment\s*id\s*(?:[:#]|\s+-\s+)\s*([^\n|,]+)/i,
+          trackingId: /tracking\s*id\s*(?:[:#]|\s+-\s+)\s*([^\n|,]+)/i,
+          orderDate: /order\s*date\s*(?:[:#]|\s+-\s+)\s*([^\n|,]+)/i,
+          channelName: /channel\s*name\s*(?:[:#]|\s+-\s+)\s*([^\n|,]+)/i,
+          orderStatus: /order\s*status\s*(?:[:#]|\s+-\s+)\s*([^\n|,]+)/i,
+          dispatchByDate: /dispatch\s*by\s*date\s*(?:[:#]|\s+-\s+)\s*([^\n|,]+)/i,
+          paymentMode: /payment\s*mode\s*(?:[:#]|\s+-\s+)\s*([^\n|,]+)/i,
+          masterSkus: /master\s*skus?\s*(?:[:#]|\s+-\s+)\s*([^\n|]+)/i
+        };
+        Object.entries(patterns).forEach(([key, regex]) => {
+          const match = text.match(regex);
+          if (match) {
+            const value = match[1].trim().replace(/\s{2,}/g,' ');
+            if (value && !new RegExp(`^${key.replace(/[A-Z]/g, c => ' '+c).trim()}$`, 'i').test(value)) result[key] = value;
+          }
+        });
+        const qtyMatch = text.match(/(?:total\s*)?quantity\s*(?:[:#]|\s+-\s+)\s*([\d,]+)/i);
+        if (qtyMatch) result.quantity = String(toInt(qtyMatch[1].replace(/,/g,''),0));
+        return result;
+      }
+
+      function parseCsvText(text) {
+        const rows = []; let row = [], cell = '', quoted = false;
+        for (let i=0; i<text.length; i++) {
+          const ch = text[i], next = text[i+1];
+          if (ch === '"' && quoted && next === '"') { cell += '"'; i++; }
+          else if (ch === '"') quoted = !quoted;
+          else if (ch === ',' && !quoted) { row.push(cell); cell = ''; }
+          else if ((ch === '\n' || ch === '\r') && !quoted) {
+            if (ch === '\r' && next === '\n') i++;
+            row.push(cell); if (row.some(v => v.trim())) rows.push(row);
+            row = []; cell = '';
+          } else cell += ch;
+        }
+        row.push(cell); if (row.some(v => v.trim())) rows.push(row);
+        if (rows.length < 2) return { products: [], orders: [] };
+        const headers = rows[0].map(h => h.trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' '));
+        const aliases = {
+          sku: ['sku','sku code','master sku','master skus','item code','product code'],
+          name: ['product name','item name','product','description'],
+          qty: ['qty','quantity','ordered quantity'],
+          shipmentId: ['shipment id','shipmentid'], trackingId: ['tracking id','trackingid'],
+          orderDate: ['order date','orderdate'], channelName: ['channel name','channel','channelname'],
+          orderStatus: ['order status','status','orderstatus'], dispatchByDate: ['dispatch by date','dispatch date','dispatchbydate'],
+          paymentMode: ['payment mode','payment','paymentmode']
+        };
+        const idx = {};
+        Object.entries(aliases).forEach(([key, names]) => { idx[key] = headers.findIndex(h => names.includes(h)); });
+        const productsOut = [], ordersOut = [];
+        rows.slice(1).forEach(values => {
+          const get = key => idx[key] >= 0 ? String(values[idx[key]] || '').trim() : '';
+          const sku = get('sku'), name = get('name'), qty = toInt(get('qty'),0);
+          if ((sku || name) && qty > 0) productsOut.push({sku: sku || 'UNKNOWN', name: name || 'Unnamed product', qty});
+          const order = {};
+          ['shipmentId','trackingId','orderDate','channelName','orderStatus','dispatchByDate','paymentMode'].forEach(k => { if (idx[k] >= 0) order[k] = get(k); });
+          if (idx.qty >= 0 && qty >= 0 && Object.keys(order).length) order.quantity = String(qty);
+          if (idx.sku >= 0) order.masterSkus = sku;
+          if (Object.values(order).some(v => v)) ordersOut.push(order);
+        });
+        return { products: dedupeParsed(productsOut), orders: ordersOut };
+      }
+
+      async function handleFile(file) {
+        if (!file) return;
+        $('fileName').textContent = file.name;
+        setStatus('Reading file…');
+        try {
+          let parsedProducts = [], parsedOrders = [];
+          if (file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf') {
+            const result = await extractPdf(file);
+            parsedProducts = result.parsedProducts;
+            const hasMetadata = Object.values(result.parsedOrder).some(v => v);
+            if (hasMetadata) {
+              const order = {...result.parsedOrder};
+              if (!order.quantity && parsedProducts.length) order.quantity = String(parsedProducts.reduce((n,p)=>n+p.qty,0));
+              if (!order.masterSkus && parsedProducts.length) order.masterSkus = parsedProducts.map(p=>p.sku).join(', ');
+              parsedOrders.push(order);
+            }
+            if (!parsedProducts.length) {
+              setStatus(`Read ${result.pageCount} page(s), but no product rows were recognised. This may be a scanned PDF or use a different table layout. Add products manually or upload a CSV.`, 'error');
+              notify('PDF loaded, but no product rows were detected.');
+            } else {
+              parsedProducts.forEach(p => addProduct(p.sku,p.name,p.qty));
+              parsedOrders.forEach(addOrder);
+              setStatus(`Imported ${parsedProducts.length} product line(s) from ${result.pageCount} page(s). Review the extracted rows.`, 'success');
+              notify(`Imported ${parsedProducts.length} product line(s).`);
+            }
+          } else if (file.name.toLowerCase().endsWith('.csv') || file.type === 'text/csv') {
+            const result = parseCsvText(await file.text());
+            parsedProducts = result.products; parsedOrders = result.orders;
+            parsedProducts.forEach(p => addProduct(p.sku,p.name,p.qty));
+            parsedOrders.forEach(addOrder);
+            setStatus(`Imported ${parsedProducts.length} product SKU(s) and ${parsedOrders.length} order row(s) from CSV.`, 'success');
+            notify('CSV import complete.');
+          } else {
+            throw new Error('Unsupported file type. Please choose a PDF or CSV file.');
+          }
+          renderAll();
+        } catch (error) {
+          console.error(error);
+          setStatus(error.message || 'Could not read this file.', 'error');
+          notify('File import failed. Please check the file format.');
+        }
+        $('fileInput').value = '';
+      }
+
+      function saveData(silent = false) {
+        const payload = { products, orders, nextProductId, nextOrderId, savedAt: new Date().toISOString() };
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); if (!silent) notify('Packing list saved in this browser.'); return true; }
+        catch (e) { if (!silent) notify('Could not save. Browser storage may be full.'); return false; }
+      }
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) { notify('No saved packing list found in this browser.'); return; }
+          const data = JSON.parse(raw);
+          products = Array.isArray(data.products) ? data.products : [];
+          orders = Array.isArray(data.orders) ? data.orders : [];
+          nextProductId = data.nextProductId || (Math.max(0,...products.map(p=>p.id||0))+1);
+          nextOrderId = data.nextOrderId || (Math.max(0,...orders.map(o=>o.id||0))+1);
+          renderAll(); notify('Last saved packing list restored.');
+        } catch (e) { notify('Saved data could not be loaded.'); }
+      }
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob); const a = document.createElement('a');
+        a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      async function exportPng(copy = false) {
+        if (!window.html2canvas) { notify('Image export library did not load. Check your internet connection.'); return; }
+        const target = $('captureArea');
+        try {
+          const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: Math.max(document.documentElement.clientWidth, target.scrollWidth) });
+          if (copy) {
+            if (!navigator.clipboard || !window.ClipboardItem) { notify('Image copy is not supported in this browser. Use Export PNG instead.'); return; }
+            canvas.toBlob(async blob => {
+              if (!blob) { notify('Could not create image.'); return; }
+              try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); notify('Packing list image copied.'); }
+              catch (e) { notify('Clipboard permission was denied. Use Export PNG instead.'); }
+            }, 'image/png');
+          } else {
+            canvas.toBlob(blob => { if (blob) { downloadBlob(blob, 'EJISH-PackingList.png'); notify('PNG exported.'); } }, 'image/png');
+          }
+        } catch (e) { console.error(e); notify('Could not export image.'); }
+      }
+      function exportOrdersCsv() {
+        const header = ORDER_FIELDS.map(([,label]) => label);
+        const lines = [header, ...orders.map(o => ORDER_FIELDS.map(([key]) => o[key] ?? ''))];
+        const csv = lines.map(row => row.map(value => `"${String(value).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+        downloadBlob(new Blob([csv], {type:'text/csv;charset=utf-8;'}), 'EJISH-Orders.csv');
+      }
+      function openProductModal() { $('productModal').classList.add('open'); $('productForm').elements.sku.focus(); }
+      function closeModal(id) { $(id).classList.remove('open'); }
+      function loadDemo() {
+        if (products.length || orders.length) {
+          if (!confirm('Replace the current page data with a demo packing list?')) return;
+        }
+        products = []; orders = []; nextProductId = 1; nextOrderId = 1;
+        [
+          ['SKU-1001','Printed Cotton Kurti',18,6],
+          ['SKU-1002','Foil Print Velvet Fabric',12,3],
+          ['SKU-1003','Embroidered Dupatta',7,7],
+          ['SKU-1004','Regular Fit Shirt',24,9],
+          ['SKU-1005','Printed Cotton Kurti - Blue',5,0]
+        ].forEach(([sku,name,qty,picked]) => { addProduct(sku,name,qty); products[products.length-1].picked = picked; });
+        addProduct('SKU-1002','Foil Print Velvet Fabric',4);
+        addOrder({shipmentId:'SHP-284901',trackingId:'TRK-776120',orderDate:'27-Nov-2026',channelName:'Meesho',quantity:'10',orderStatus:'Ready to dispatch',dispatchByDate:'28-Nov-2026',paymentMode:'Prepaid',masterSkus:'SKU-1001, SKU-1002'});
+        addOrder({shipmentId:'SHP-284902',trackingId:'TRK-776121',orderDate:'27-Nov-2026',channelName:'Flipkart',quantity:'3',orderStatus:'Pending',dispatchByDate:'29-Nov-2026',paymentMode:'COD',masterSkus:'SKU-1004'});
+        renderAll(); setStatus('Demo data loaded. Replace it by uploading your own file.', 'success'); notify('Demo data loaded.');
+      }
+
+      // Upload interactions
+      $('fileInput').addEventListener('change', e => handleFile(e.target.files[0]));
+      const drop = $('dropZone');
+      ['dragenter','dragover'].forEach(evt => drop.addEventListener(evt, e => { e.preventDefault(); drop.classList.add('dragover'); }));
+      ['dragleave','drop'].forEach(evt => drop.addEventListener(evt, e => { e.preventDefault(); drop.classList.remove('dragover'); }));
+      drop.addEventListener('drop', e => { const file = e.dataTransfer.files[0]; if (file) handleFile(file); });
+
+      // Product controls and live sorting/searching.
+      $('productBody').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]'); if (!btn) return;
+        const tr = btn.closest('tr[data-product-id]'); if (!tr) return;
+        const p = products.find(item => item.id === Number(tr.dataset.productId)); if (!p) return;
+        const action = btn.dataset.action;
+        if (action === 'minus') p.picked = Math.max(0, p.picked - 1);
+        if (action === 'plus') p.picked = Math.min(p.qty, p.picked + 1);
+        if (action === 'delete') { if (!confirm(`Remove ${p.sku} from this picking list?`)) return; products = products.filter(item => item.id !== p.id); }
+        renderProducts();
+      });
+      $('productSearch').addEventListener('input', renderProducts);
+      $('pendingOnly').addEventListener('change', renderProducts);
+      $('productSort').addEventListener('change', renderProducts);
+      $('addProductBtn').addEventListener('click', openProductModal);
+      $('productForm').addEventListener('submit', e => {
+        e.preventDefault(); const fd = new FormData(e.currentTarget);
+        addProduct(fd.get('sku'), fd.get('name'), fd.get('qty')); renderProducts(); closeModal('productModal'); e.currentTarget.reset(); e.currentTarget.elements.qty.value = 1; notify('Product added.');
+      });
+      $('markAllBtn').addEventListener('click', () => { products.forEach(p => p.picked = p.qty); renderProducts(); notify('All SKUs marked as picked.'); });
+      $('resetPickedBtn').addEventListener('click', () => { products.forEach(p => p.picked = 0); renderProducts(); notify('Picked quantities reset.'); });
+
+      // Order rows are editable directly; event delegation keeps inputs functional after rendering.
+      $('addOrderBtn').addEventListener('click', () => { addOrder(); renderOrders(); const first = $('orderBody').querySelector('input'); if (first) first.focus(); });
+      $('orderSearch').addEventListener('input', renderOrders);
+      $('orderBody').addEventListener('input', e => {
+        const input = e.target.closest('input[data-field]'); if (!input) return;
+        const tr = input.closest('tr[data-order-id]'); const o = orders.find(item => item.id === Number(tr.dataset.orderId));
+        if (o) o[input.dataset.field] = input.value;
+      });
+      $('orderBody').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action="delete-order"]'); if (!btn) return;
+        const tr = btn.closest('tr[data-order-id]'); const id = Number(tr.dataset.orderId);
+        orders = orders.filter(o => o.id !== id); renderOrders();
+      });
+
+      // Other actions
+      $('saveBtn').addEventListener('click', () => saveData());
+      $('reloadBtn').addEventListener('click', loadData);
+      $('exportPngBtn').addEventListener('click', () => exportPng(false));
+      $('copyImageBtn').addEventListener('click', () => exportPng(true));
+      $('exportCsvBtn').addEventListener('click', exportOrdersCsv);
+      $('demoBtn').addEventListener('click', loadDemo);
+      document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => closeModal(btn.dataset.close)));
+      $('productModal').addEventListener('click', e => { if (e.target === $('productModal')) closeModal('productModal'); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal('productModal'); });
+
+      // Restore any previous local draft automatically.
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          const data = JSON.parse(saved); products = Array.isArray(data.products) ? data.products : []; orders = Array.isArray(data.orders) ? data.orders : [];
+          nextProductId = data.nextProductId || (Math.max(0,...products.map(p=>p.id||0))+1);
+          nextOrderId = data.nextOrderId || (Math.max(0,...orders.map(o=>o.id||0))+1);
+        } catch (e) { products = []; orders = []; }
+      }
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
